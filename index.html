@@ -8,312 +8,176 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="サイクルナビ">
 <meta name="theme-color" id="theme-color-meta" content="#39d353">
-<title>サイクルナビ — 坂道回避ナビ</title>
+<title>サイクルナビ</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* ============================================================
-   THEME VARIABLES
-   ============================================================ */
 :root {
   --accent:#39d353; --accent2:#58a6ff; --warn:#f0883e; --danger:#f85149;
-  --panel-w:360px;
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
-  --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
+  --sar:env(safe-area-inset-right,0px);
 }
-/* DARK theme (default) */
-body.dark {
-  --bg:#0d1117; --surface:#161b22; --surface2:#1c2333;
-  --border:#30363d; --text:#e6edf3; --muted:#8b949e;
-  --map-filter:brightness(0.82) saturate(0.65) hue-rotate(180deg) invert(1);
-  --map-bg:#1a1f2e;
-  --header-grad:linear-gradient(135deg,#0d1117 0%,#1a2332 100%);
-}
-/* LIGHT theme */
-body.light {
-  --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef0f3;
-  --border:#d0d7de; --text:#1f2328; --muted:#656d76;
-  --map-filter:none;
-  --map-bg:#e8ecf0;
-  --header-grad:linear-gradient(135deg,#ffffff 0%,#e8f4fd 100%);
-}
+body.dark  { --bg:#0d1117; --surface:#161b22; --surface2:#1c2333; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --map-filter:brightness(0.82) saturate(0.65) hue-rotate(180deg) invert(1); --map-bg:#1a1f2e; --hgrad:linear-gradient(135deg,#0d1117,#1a2332); }
+body.light { --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef0f3; --border:#d0d7de; --text:#1f2328; --muted:#656d76; --map-filter:none; --map-bg:#e8ecf0; --hgrad:linear-gradient(135deg,#fff,#e8f4fd); }
 
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overscroll-behavior:none}
-body{font-family:'Zen Kaku Gothic New',sans-serif;background:var(--bg);color:var(--text);height:100dvh;display:flex;overflow:hidden;transition:background 0.3s,color 0.3s}
+html{height:100%}
 
-/* ===== SIDEBAR ===== */
-#sidebar{width:var(--panel-w);min-width:var(--panel-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:1000;overflow:hidden;transition:background 0.3s,border-color 0.3s}
-#sidebar-header{padding:16px 16px 14px;padding-top:max(16px,calc(var(--sat)+10px));border-bottom:1px solid var(--border);background:var(--header-grad)}
-.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
-.app-logo{display:flex;align-items:center;gap:10px}
-.logo-icon{width:34px;height:34px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:19px}
-.app-title{font-size:19px;font-weight:900;letter-spacing:-0.5px}
-.app-sub{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:0.5px}
+/* KEY FIX: use fixed positioning for the whole layout */
+body{
+  font-family:'Zen Kaku Gothic New',sans-serif;
+  background:var(--bg);color:var(--text);
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
 
-/* Day/Night toggle button */
-#theme-btn{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:13px;cursor:pointer;color:var(--text);display:flex;align-items:center;gap:5px;transition:background 0.2s}
-#theme-btn:active{opacity:0.8}
+/* ===== MAP — fills remaining space above panel ===== */
+#map{
+  flex:1;
+  min-height:0; /* crucial for flex children */
+  background:var(--map-bg);
+  position:relative;
+  z-index:0;
+}
+.leaflet-container{
+  width:100%!important;
+  height:100%!important;
+  background:var(--map-bg)!important;
+}
+.leaflet-tile{filter:var(--map-filter)!important}
 
-#sidebar-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:13px;display:flex;flex-direction:column;gap:11px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
-.section-label{font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+/* ===== BOTTOM PANEL ===== */
+#panel{
+  flex-shrink:0;
+  background:var(--surface);
+  border-top:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  max-height:58vh;
+  z-index:100;
+}
+#panel-header{
+  padding:12px 14px 10px;
+  padding-top:12px;
+  border-bottom:1px solid var(--border);
+  background:var(--hgrad);
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.app-logo{display:flex;align-items:center;gap:9px}
+.logo-icon{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.app-title{font-size:17px;font-weight:900;letter-spacing:-0.5px}
+.app-sub{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace}
+#theme-btn{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:5px 11px;font-size:12px;cursor:pointer;color:var(--text)}
 
-/* ===== INPUTS ===== */
+#panel-body{
+  flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:12px;display:flex;flex-direction:column;gap:10px;
+  padding-bottom:calc(12px + var(--sab));
+}
+
+/* inputs */
 .input-group{display:flex;flex-direction:column;gap:7px}
-.input-row{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:3px 8px 3px 11px;transition:border-color 0.2s}
+.input-row{display:flex;align-items:center;gap:7px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:3px 8px 3px 11px;transition:border-color 0.2s}
 .input-row:focus-within{border-color:var(--accent2)}
 .input-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
-.dot-start{background:var(--accent)}.dot-end{background:var(--danger)}
+.dot-s{background:var(--accent)}.dot-e{background:var(--danger)}
 .input-row input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Zen Kaku Gothic New',sans-serif;font-size:16px;padding:9px 0}
 .input-row input::placeholder{color:var(--muted)}
-.pin-btn{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:17px;padding:5px;border-radius:6px;min-width:34px;min-height:34px;display:flex;align-items:center;justify-content:center}
+.pin-btn{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:17px;padding:5px;min-width:34px;min-height:34px;display:flex;align-items:center;justify-content:center}
 .pin-btn.active{color:var(--accent2)}
 
-/* ===== GPS BTN ===== */
-#gps-btn{width:100%;padding:11px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--accent2);font-family:'Zen Kaku Gothic New',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:background 0.2s}
-#gps-btn:active{background:rgba(88,166,255,0.1);border-color:var(--accent2)}
-
-/* ===== AVOID CARD ===== */
-.avoid-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:13px}
-.avoid-rows{display:flex;flex-direction:column;gap:11px}
+/* avoid card */
+.avoid-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px}
+.avoid-rows{display:flex;flex-direction:column;gap:10px}
 .avoid-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.avoid-row-label{font-size:13px;color:var(--muted)}
-.slider-wrap{display:flex;align-items:center;gap:8px;flex:1}
-input[type=range]{-webkit-appearance:none;flex:1;height:5px;background:var(--border);border-radius:3px;outline:none;cursor:pointer}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:var(--accent);border-radius:50%;cursor:pointer;border:2px solid var(--bg);box-shadow:0 0 6px rgba(57,211,83,0.5)}
-.slider-val{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);min-width:34px;text-align:right}
+.avoid-label{font-size:13px;color:var(--muted)}
+.sw{display:flex;align-items:center;gap:7px;flex:1}
+input[type=range]{-webkit-appearance:none;flex:1;height:5px;background:var(--border);border-radius:3px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:var(--accent);border-radius:50%;border:2px solid var(--bg);box-shadow:0 0 5px rgba(57,211,83,0.5)}
+.sv{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);min-width:34px;text-align:right}
 
-/* ===== TOGGLE ===== */
 .toggle{position:relative;width:44px;height:26px;flex-shrink:0}
 .toggle input{opacity:0;width:0;height:0}
 .toggle-track{position:absolute;inset:0;background:var(--border);border-radius:13px;cursor:pointer;transition:background 0.2s}
 .toggle input:checked+.toggle-track{background:var(--accent)}
-.toggle-track::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;background:white;border-radius:50%;transition:transform 0.2s;box-shadow:0 1px 4px rgba(0,0,0,0.3)}
+.toggle-track::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;background:white;border-radius:50%;transition:transform 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.3)}
 .toggle input:checked+.toggle-track::after{transform:translateX(18px)}
 
-/* ===== ROUTE BUTTON ===== */
-#route-btn{width:100%;padding:15px;background:var(--accent);color:#0d1117;border:none;border-radius:12px;font-family:'Zen Kaku Gothic New',sans-serif;font-size:15px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;transition:opacity 0.2s,transform 0.1s}
-#route-btn:active{opacity:0.85;transform:scale(0.98)}
+#route-btn{width:100%;padding:14px;background:var(--accent);color:#0d1117;border:none;border-radius:11px;font-family:'Zen Kaku Gothic New',sans-serif;font-size:15px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px}
+#route-btn:active{opacity:0.85}
 #route-btn:disabled{opacity:0.35;cursor:not-allowed}
 
-/* ===== STATUS ===== */
-#status-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:11px;font-size:12px;color:var(--muted);font-family:'Space Mono',monospace;line-height:1.6;display:none}
+#status-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;color:var(--muted);font-family:'Space Mono',monospace;line-height:1.6;display:none}
 #status-box.visible{display:block}
 #status-box.error{border-color:var(--danger);color:var(--danger)}
 #status-box.success{border-color:var(--accent);color:var(--accent)}
 
-/* ===== ROUTE INFO ===== */
 #route-info{display:none;flex-direction:column;background:var(--surface2);border:1px solid var(--border);border-radius:10px;overflow:hidden}
 #route-info.visible{display:flex}
 .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border)}
-.info-cell{background:var(--surface2);padding:11px 13px;display:flex;flex-direction:column;gap:2px}
+.info-cell{background:var(--surface2);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 .info-cell-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-family:'Space Mono',monospace}
-.info-cell-val{font-size:20px;font-weight:900}
+.info-cell-val{font-size:19px;font-weight:900}
 .info-cell-unit{font-size:11px;color:var(--muted)}
-.slope-legend{padding:9px 13px;display:flex;gap:9px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border)}
-.legend-label{font-size:10px;color:var(--muted)}
-.legend-item{display:flex;align-items:center;gap:4px;font-size:11px}
-.legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.slope-legend{padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border)}
+.ll{font-size:10px;color:var(--muted)}
+.li{display:flex;align-items:center;gap:4px;font-size:11px}
+.ld{width:10px;height:10px;border-radius:3px;flex-shrink:0}
 
-/* ===== ELEV CHART ===== */
 #elev-section{display:none}
 #elev-section.visible{display:block}
-#elev-canvas-wrap{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px;overflow:hidden}
-#elev-canvas{width:100%;height:90px;display:block;touch-action:none}
+#elev-canvas-wrap{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px;overflow:hidden}
+#elev-canvas{width:100%;height:80px;display:block;touch-action:none}
 
-/* ===== MAP ===== */
-#map{flex:1;background:var(--bg);position:relative}
-.leaflet-container{background:var(--map-bg) !important}
-.leaflet-tile{filter:var(--map-filter) !important;transition:filter 0.5s}
-
-/* ===== NAVI HUD ===== */
-#navi-hud{
-  display:none;position:absolute;top:0;left:0;right:0;
-  background:linear-gradient(to bottom,rgba(13,17,23,0.95) 0%,transparent 100%);
-  padding:12px 16px 26px;
-  padding-top:max(12px,calc(var(--sat)+8px));
-  z-index:800;pointer-events:none;
-}
-body.light #navi-hud{background:linear-gradient(to bottom,rgba(244,246,248,0.97) 0%,transparent 100%)}
+/* ===== MAP OVERLAYS ===== */
+#navi-hud{display:none;position:absolute;top:0;left:0;right:0;background:linear-gradient(to bottom,rgba(13,17,23,0.95),transparent);padding:10px 14px 24px;padding-top:max(10px,calc(var(--sat)+6px));z-index:50;pointer-events:none}
+body.light #navi-hud{background:linear-gradient(to bottom,rgba(244,246,248,0.97),transparent)}
 #navi-hud.visible{display:block}
-.hud-inner{display:flex;align-items:center;gap:13px}
-.hud-arrow{font-size:38px;line-height:1;flex-shrink:0}
+.hud-inner{display:flex;align-items:center;gap:12px}
+.hud-arrow{font-size:36px;line-height:1;flex-shrink:0}
 .hud-info{display:flex;flex-direction:column;gap:2px}
-.hud-dist{font-size:28px;font-weight:900;color:var(--text);line-height:1}
+.hud-dist{font-size:26px;font-weight:900;color:var(--text);line-height:1}
 .hud-label{font-size:12px;color:var(--muted)}
 .hud-right{margin-left:auto;text-align:right}
-.hud-remain-dist{font-size:17px;font-weight:700;color:var(--accent2)}
-.hud-remain-label{font-size:10px;color:var(--muted)}
+.hud-rem{font-size:16px;font-weight:700;color:var(--accent2)}
+.hud-reml{font-size:10px;color:var(--muted)}
 
-/* ===== OFF-ROUTE ===== */
-#offroute-banner{display:none;position:absolute;top:0;left:0;right:0;background:var(--danger);color:white;padding:10px 16px;padding-top:max(10px,calc(var(--sat)+6px));font-size:13px;font-weight:700;text-align:center;z-index:900}
+#offroute-banner{display:none;position:absolute;top:0;left:0;right:0;background:var(--danger);color:white;padding:9px 14px;padding-top:max(9px,calc(var(--sat)+5px));font-size:13px;font-weight:700;text-align:center;z-index:60}
 #offroute-banner.visible{display:block}
 
-/* ===== MAP FABS ===== */
-.map-fab-group{position:absolute;right:calc(16px + var(--sar));bottom:calc(24px + var(--sab));display:flex;flex-direction:column;gap:10px;z-index:800}
-.map-fab{width:50px;height:50px;background:var(--surface);border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3)}
-.map-fab:active{opacity:0.8}
-.map-fab.active{border-color:var(--accent);background:rgba(57,211,83,0.12)}
+.fab-group{position:absolute;right:calc(14px + var(--sar));bottom:14px;display:flex;flex-direction:column;gap:9px;z-index:50}
+.fab{width:48px;height:48px;background:var(--surface);border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,0.4)}
+.fab:active{opacity:0.75}
+.fab.on{border-color:var(--accent);background:rgba(57,211,83,0.12)}
 
-/* ===== STOP BUTTON ===== */
-#stop-navi-btn{display:none;position:absolute;bottom:calc(24px + var(--sab));left:50%;transform:translateX(-50%);background:var(--danger);color:white;border:none;border-radius:24px;padding:13px 32px;font-family:'Zen Kaku Gothic New',sans-serif;font-size:14px;font-weight:700;cursor:pointer;z-index:800;box-shadow:0 4px 16px rgba(248,81,73,0.4)}
-#stop-navi-btn.visible{display:block}
+#gps-fab-start{background:var(--accent2);border-color:var(--accent2);color:white;font-size:13px;font-weight:700;width:auto;border-radius:20px;padding:0 14px;height:40px;white-space:nowrap}
 
-/* ===== BIKE POSITION MARKER ===== */
-.bike-marker{display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 6px rgba(88,166,255,0.8))}
+#stop-btn{display:none;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:var(--danger);color:white;border:none;border-radius:22px;padding:12px 28px;font-family:'Zen Kaku Gothic New',sans-serif;font-size:14px;font-weight:700;cursor:pointer;z-index:50;box-shadow:0 3px 14px rgba(248,81,73,0.4)}
+#stop-btn.visible{display:block}
 
 .spinner{display:inline-block;width:13px;height:13px;border:2px solid rgba(57,211,83,0.3);border-top-color:var(--accent);border-radius:50%;animation:spin 0.7s linear infinite;vertical-align:middle;margin-right:5px}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* ===== MOBILE ===== */
-@media(max-width:680px){
-  body{flex-direction:column-reverse}
-  #sidebar{width:100%;min-width:0;border-right:none;border-top:1px solid var(--border);max-height:55dvh}
-  #sidebar-header{padding-top:10px}
-  #map{min-height:45dvh;flex:1}
-  #gps-btn{display:none}
-  #sidebar-body{gap:9px;padding:11px}
-}
-@media(min-width:681px){
-  .map-fab-group{display:none}
-  #stop-navi-btn{left:calc(var(--panel-w) + (100% - var(--panel-w))/2)}
-}
+/* section label */
+.sl{font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
 
-/* Leaflet UI */
-.leaflet-control-zoom a{background:var(--surface2)!important;color:var(--text)!important;border-color:var(--border)!important;width:36px!important;height:36px!important;line-height:36px!important;font-size:18px!important}
-.leaflet-popup-content-wrapper{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.3)}
+/* Leaflet */
+.leaflet-control-zoom a{background:var(--surface2)!important;color:var(--text)!important;border-color:var(--border)!important;width:34px!important;height:34px!important;line-height:34px!important;font-size:17px!important}
+.leaflet-popup-content-wrapper{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.3)}
 .leaflet-popup-tip{background:var(--surface2)}
 .leaflet-popup-content{font-family:'Zen Kaku Gothic New',sans-serif;font-size:13px}
 </style>
 </head>
 <body class="dark">
 
-<!-- ===== SIDEBAR ===== -->
-<div id="sidebar">
-  <div id="sidebar-header">
-    <div class="header-top">
-      <div class="app-logo">
-        <div class="logo-icon">🚲</div>
-        <div>
-          <div class="app-title">サイクルナビ</div>
-          <div class="app-sub">SLOPE-AVOID NAVI</div>
-        </div>
-      </div>
-      <button id="theme-btn">🌙 夜間</button>
-    </div>
-  </div>
-
-  <div id="sidebar-body">
-
-    <button id="gps-btn">📍 現在地を出発地に設定</button>
-
-    <!-- ルート設定 -->
-    <div>
-      <div class="section-label">ルート設定</div>
-      <div class="input-group">
-        <div class="input-row">
-          <div class="input-dot dot-start"></div>
-          <input id="start-input" type="text" placeholder="出発地（例：名古屋駅）" autocomplete="off" autocorrect="off" spellcheck="false">
-          <button class="pin-btn" id="pin-start">📍</button>
-        </div>
-        <div class="input-row">
-          <div class="input-dot dot-end"></div>
-          <input id="end-input" type="text" placeholder="目的地（例：栄）" autocomplete="off" autocorrect="off" spellcheck="false">
-          <button class="pin-btn" id="pin-end">📍</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 坂道・案内設定 -->
-    <div>
-      <div class="section-label">坂道回避 / 案内設定</div>
-      <div class="avoid-card">
-        <div class="avoid-rows">
-          <!-- 坂道回避レベル -->
-          <div class="avoid-row">
-            <div class="avoid-row-label">坂道回避</div>
-            <div class="slider-wrap">
-              <input type="range" id="hill-level" min="0" max="3" step="1" value="3">
-              <div class="slider-val" id="hill-level-val">最大</div>
-            </div>
-          </div>
-          <!-- 走行速度 -->
-          <div class="avoid-row">
-            <div class="avoid-row-label">走行速度</div>
-            <div class="slider-wrap">
-              <input type="range" id="speed-level" min="8" max="25" step="1" value="15">
-              <div class="slider-val" id="speed-val">15km</div>
-            </div>
-          </div>
-          <!-- 地図追従 -->
-          <div class="avoid-row">
-            <div class="avoid-row-label">地図を現在地に追従</div>
-            <label class="toggle"><input type="checkbox" id="follow-toggle" checked><div class="toggle-track"></div></label>
-          </div>
-          <!-- 標高グラフ -->
-          <div class="avoid-row">
-            <div class="avoid-row-label">標高グラフ表示</div>
-            <label class="toggle"><input type="checkbox" id="show-elev" checked><div class="toggle-track"></div></label>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <button id="route-btn" disabled>🔍 ルートを検索 &amp; 案内開始</button>
-    <div id="status-box"></div>
-
-    <!-- ルート情報 -->
-    <div id="route-info">
-      <div class="info-grid">
-        <div class="info-cell">
-          <div class="info-cell-label">残り距離</div>
-          <div class="info-cell-val" id="info-dist">—</div>
-          <div class="info-cell-unit">km</div>
-        </div>
-        <div class="info-cell">
-          <div class="info-cell-label">残り時間</div>
-          <div class="info-cell-val" id="info-time">—</div>
-          <div class="info-cell-unit">分（目安）</div>
-        </div>
-        <div class="info-cell">
-          <div class="info-cell-label">累積登り</div>
-          <div class="info-cell-val" id="info-up">—</div>
-          <div class="info-cell-unit">m</div>
-        </div>
-        <div class="info-cell">
-          <div class="info-cell-label">累積下り</div>
-          <div class="info-cell-val" id="info-down">—</div>
-          <div class="info-cell-unit">m</div>
-        </div>
-      </div>
-      <div class="slope-legend">
-        <span class="legend-label">勾配：</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#39d353"></span>平坦</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#e3b341"></span>やや急</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#f0883e"></span>急坂</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#f85149"></span>激坂</span>
-      </div>
-    </div>
-
-    <!-- 標高グラフ -->
-    <div id="elev-section">
-      <div class="section-label">標高グラフ（タップで地点確認）</div>
-      <div id="elev-canvas-wrap">
-        <canvas id="elev-canvas" height="90"></canvas>
-      </div>
-    </div>
-
-  </div>
-</div>
-
-<!-- ===== MAP ===== -->
+<!-- ===== MAP (top, flex:1) ===== -->
 <div id="map">
   <div id="offroute-banner">⚠️ ルートから外れました。再検索中…</div>
-
   <div id="navi-hud">
     <div class="hud-inner">
       <div class="hud-arrow" id="hud-arrow">↑</div>
@@ -322,613 +186,447 @@ body.light #navi-hud{background:linear-gradient(to bottom,rgba(244,246,248,0.97)
         <div class="hud-label" id="hud-label">直進</div>
       </div>
       <div class="hud-right">
-        <div class="hud-remain-dist" id="hud-remain">—</div>
-        <div class="hud-remain-label">残り</div>
+        <div class="hud-rem" id="hud-rem">—</div>
+        <div class="hud-reml">残り</div>
       </div>
     </div>
   </div>
-
-  <div class="map-fab-group">
-    <div class="map-fab" id="gps-fab">📍</div>
-    <div class="map-fab active" id="follow-fab">🔒</div>
-    <div class="map-fab" id="theme-fab">🌙</div>
+  <div class="fab-group">
+    <div class="fab" id="theme-fab">🌙</div>
+    <div class="fab on" id="follow-fab">🔒</div>
+    <div class="fab" id="gps-fab">📍</div>
   </div>
+  <button id="stop-btn">⏹ 案内を終了</button>
+</div>
 
-  <button id="stop-navi-btn">⏹ 案内を終了</button>
+<!-- ===== PANEL (bottom) ===== -->
+<div id="panel">
+  <div id="panel-header">
+    <div class="app-logo">
+      <div class="logo-icon">🚲</div>
+      <div>
+        <div class="app-title">サイクルナビ</div>
+        <div class="app-sub">SLOPE-AVOID NAVI</div>
+      </div>
+    </div>
+    <button id="theme-btn">🌙 夜間</button>
+  </div>
+  <div id="panel-body">
+
+    <!-- GPS -->
+    <button id="gps-start-btn" style="width:100%;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--accent2);font-family:'Zen Kaku Gothic New',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
+      📍 現在地を出発地に設定
+    </button>
+
+    <!-- ルート設定 -->
+    <div>
+      <div class="sl">ルート設定</div>
+      <div class="input-group">
+        <div class="input-row">
+          <div class="input-dot dot-s"></div>
+          <input id="si" type="text" placeholder="出発地（例：名古屋駅）" autocomplete="off" autocorrect="off" spellcheck="false">
+          <button class="pin-btn" id="pin-s">📍</button>
+        </div>
+        <div class="input-row">
+          <div class="input-dot dot-e"></div>
+          <input id="ei" type="text" placeholder="目的地（例：栄）" autocomplete="off" autocorrect="off" spellcheck="false">
+          <button class="pin-btn" id="pin-e">📍</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 設定 -->
+    <div>
+      <div class="sl">坂道回避 / 案内設定</div>
+      <div class="avoid-card">
+        <div class="avoid-rows">
+          <div class="avoid-row">
+            <div class="avoid-label">坂道回避</div>
+            <div class="sw"><input type="range" id="hill" min="0" max="3" step="1" value="3"><div class="sv" id="hv">最大</div></div>
+          </div>
+          <div class="avoid-row">
+            <div class="avoid-label">走行速度</div>
+            <div class="sw"><input type="range" id="speed" min="8" max="25" step="1" value="15"><div class="sv" id="spv">15km</div></div>
+          </div>
+          <div class="avoid-row">
+            <div class="avoid-label">地図追従</div>
+            <label class="toggle"><input type="checkbox" id="follow-tog" checked><div class="toggle-track"></div></label>
+          </div>
+          <div class="avoid-row">
+            <div class="avoid-label">標高グラフ</div>
+            <label class="toggle"><input type="checkbox" id="elev-tog" checked><div class="toggle-track"></div></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button id="route-btn" disabled>🔍 ルートを検索 &amp; 案内開始</button>
+    <div id="status-box"></div>
+
+    <div id="route-info">
+      <div class="info-grid">
+        <div class="info-cell"><div class="info-cell-label">残り距離</div><div class="info-cell-val" id="i-dist">—</div><div class="info-cell-unit">km</div></div>
+        <div class="info-cell"><div class="info-cell-label">残り時間</div><div class="info-cell-val" id="i-time">—</div><div class="info-cell-unit">分（目安）</div></div>
+        <div class="info-cell"><div class="info-cell-label">累積登り</div><div class="info-cell-val" id="i-up">—</div><div class="info-cell-unit">m</div></div>
+        <div class="info-cell"><div class="info-cell-label">累積下り</div><div class="info-cell-val" id="i-dn">—</div><div class="info-cell-unit">m</div></div>
+      </div>
+      <div class="slope-legend">
+        <span class="ll">勾配：</span>
+        <span class="li"><span class="ld" style="background:#39d353"></span>平坦</span>
+        <span class="li"><span class="ld" style="background:#e3b341"></span>やや急</span>
+        <span class="li"><span class="ld" style="background:#f0883e"></span>急坂</span>
+        <span class="li"><span class="ld" style="background:#f85149"></span>激坂</span>
+      </div>
+    </div>
+
+    <div id="elev-section">
+      <div class="sl">標高グラフ（タップで地点確認）</div>
+      <div id="elev-canvas-wrap"><canvas id="elev-canvas" height="80"></canvas></div>
+    </div>
+
+  </div>
 </div>
 
 <script>
 'use strict';
-
-// ── Service Worker ────────────────────────────────────────────
-if ('serviceWorker' in navigator)
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-
-// ── Stadia Maps domain key (no API key needed — domain auth) ──
-const STADIA_BASE = 'https://valhalla1.openstreetmap.de'; // public Valhalla (no key)
-// ↑ Using the public OpenStreetMap Valhalla instance — no key required!
-// If you want to use Stadia Maps Valhalla instead for better reliability:
-// const STADIA_BASE = 'https://valhalla.stadiamaps.com';
-// (domain y924924924y-droid.github.io is already registered)
+if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 
 // ── Theme ─────────────────────────────────────────────────────
-let isDark = true;
-
-function applyTheme(dark) {
-  isDark = dark;
-  document.body.classList.toggle('dark', dark);
-  document.body.classList.toggle('light', !dark);
-  const label = dark ? '🌙 夜間' : '☀️ 昼間';
-  document.getElementById('theme-btn').textContent = label;
-  document.getElementById('theme-fab').textContent = dark ? '🌙' : '☀️';
-  document.getElementById('theme-color-meta').content = dark ? '#0d1117' : '#f4f6f8';
-  // Redraw bike marker if exists
-  if (posMarker) updateBikeMarker(lastHeading);
+let isDark = new Date().getHours()<6||new Date().getHours()>=18;
+function applyTheme(d){
+  isDark=d;
+  document.body.className=d?'dark':'light';
+  const lb=d?'🌙 夜間':'☀️ 昼間';
+  document.getElementById('theme-btn').textContent=lb;
+  document.getElementById('theme-fab').textContent=d?'🌙':'☀️';
+  document.getElementById('theme-color-meta').content=d?'#0d1117':'#f4f6f8';
+  if(posMarker) updateBikeMarker(lastHdg);
 }
+applyTheme(isDark);
+document.getElementById('theme-btn').onclick=()=>applyTheme(!isDark);
+document.getElementById('theme-fab').onclick=()=>applyTheme(!isDark);
 
-// Auto detect day/night from time
-function autoTheme() {
-  const h = new Date().getHours();
-  applyTheme(h < 6 || h >= 18);
-}
-autoTheme();
-
-document.getElementById('theme-btn').onclick = () => applyTheme(!isDark);
-document.getElementById('theme-fab').onclick = () => applyTheme(!isDark);
-
-// ── Map ───────────────────────────────────────────────────────
-const map = L.map('map', { zoomControl:true, tap:true, tapTolerance:15 }).setView([35.17,136.9],14);
-const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  maxZoom:19
+// ── Map init ──────────────────────────────────────────────────
+const map = L.map('map',{zoomControl:true,tap:true,tapTolerance:15}).setView([35.17,136.9],14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:19
 }).addTo(map);
 
-// Icons
-const mkDot = (color, glow, sz=14) => L.divIcon({
-  html:`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${color};border:2.5px solid #fff;box-shadow:0 0 8px ${glow}"></div>`,
-  iconSize:[sz,sz], iconAnchor:[sz/2,sz/2], className:''
-});
-const ICON_START = mkDot('#39d353','rgba(57,211,83,0.9)');
-const ICON_END   = mkDot('#f85149','rgba(248,81,73,0.9)');
+// Force map to fill container after render
+setTimeout(()=>map.invalidateSize(),300);
+window.addEventListener('resize',()=>map.invalidateSize());
 
-// Bike icon (SVG, rotates with heading)
-function bikeIconSVG(heading=0, dark=true) {
-  const color = dark ? '#58a6ff' : '#1a56db';
-  const shadow = dark ? 'rgba(88,166,255,0.8)' : 'rgba(26,86,219,0.5)';
+// Icons
+const mkDot=(c,g,sz=14)=>L.divIcon({html:`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${c};border:2.5px solid #fff;box-shadow:0 0 8px ${g}"></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2],className:''});
+const IS=mkDot('#39d353','rgba(57,211,83,0.9)');
+const IE=mkDot('#f85149','rgba(248,81,73,0.9)');
+
+function bikeIcon(hdg=0,dark=true){
+  const c=dark?'#58a6ff':'#1a56db', sh=dark?'rgba(88,166,255,0.8)':'rgba(26,86,219,0.5)';
   return L.divIcon({
-    html:`<div class="bike-marker" style="transform:rotate(${heading}deg);width:32px;height:32px">
-      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <!-- Direction arrow -->
-        <circle cx="16" cy="16" r="14" fill="${color}" fill-opacity="0.18" stroke="${color}" stroke-width="1.5"/>
-        <path d="M16 6 L20 20 L16 17 L12 20 Z" fill="${color}" filter="drop-shadow(0 0 3px ${shadow})"/>
-        <!-- Bike wheels -->
-        <circle cx="10" cy="22" r="4" stroke="${color}" stroke-width="1.8" fill="none"/>
-        <circle cx="22" cy="22" r="4" stroke="${color}" stroke-width="1.8" fill="none"/>
-        <!-- Bike frame -->
-        <path d="M10 22 L16 14 L22 22" stroke="${color}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-        <path d="M16 14 L19 10" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>
-        <circle cx="16" cy="22" r="1.2" fill="${color}"/>
-      </svg>
-    </div>`,
-    iconSize:[32,32], iconAnchor:[16,16], className:''
+    html:`<div style="transform:rotate(${hdg}deg);width:30px;height:30px;filter:drop-shadow(0 2px 5px ${sh})">
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+        <circle cx="15" cy="15" r="13" fill="${c}" fill-opacity="0.15" stroke="${c}" stroke-width="1.5"/>
+        <path d="M15 5 L19 18 L15 15 L11 18 Z" fill="${c}"/>
+        <circle cx="9" cy="21" r="3.5" stroke="${c}" stroke-width="1.8" fill="none"/>
+        <circle cx="21" cy="21" r="3.5" stroke="${c}" stroke-width="1.8" fill="none"/>
+        <path d="M9 21 L15 13 L21 21" stroke="${c}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <path d="M15 13 L18 9" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/>
+      </svg></div>`,
+    iconSize:[30,30],iconAnchor:[15,15],className:''
   });
 }
 
 // ── State ─────────────────────────────────────────────────────
-let startMarker=null, endMarker=null, posMarker=null, accCircle=null, elevMarker=null;
+let sM=null,eM=null,posMarker=null,accCircle=null,elevMarker=null;
 let routeLayers=[];
-let startCoord=null, endCoord=null, currentPos=null;
-let routeCoords=[], routeSteps=[];
-let watchId=null, isNavigating=false;
-let followMap=true, rerouting=false, rerouteTimer=null;
-let lastHeading=0, prevPos=null;
-let userSpeed = 15; // km/h
+let sC=null,eC=null,curPos=null;
+let rCoords=[],rSteps=[];
+let watchId=null,isNav=false;
+let followMap=true,rerouting=false,rerouteTimer=null;
+let lastHdg=0,prevPos=null,spd=15;
 
-// ── Geocoding ─────────────────────────────────────────────────
-async function geocode(q) {
-  const d = await (await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&accept-language=ja`)).json();
-  if (!d.length) throw new Error(`「${q}」が見つかりませんでした`);
-  return { lat:parseFloat(d[0].lat), lng:parseFloat(d[0].lon), name:d[0].display_name };
-}
-async function revGeocode(lat, lng) {
-  const d = await (await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=ja`)).json();
-  return d.display_name || `${lat.toFixed(5)},${lng.toFixed(5)}`;
-}
-const short = n => n.split(',').slice(0,3).join(',').trim();
+// ── Geocode ───────────────────────────────────────────────────
+const gc=async q=>{
+  const d=await(await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&accept-language=ja`)).json();
+  if(!d.length)throw new Error(`「${q}」が見つかりませんでした`);
+  return{lat:+d[0].lat,lng:+d[0].lon,name:d[0].display_name};
+};
+const rgc=async(la,ln)=>{
+  const d=await(await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${la}&lon=${ln}&format=json&accept-language=ja`)).json();
+  return d.display_name||`${la.toFixed(5)},${ln.toFixed(5)}`;
+};
+const sh=n=>n.split(',').slice(0,3).join(',').trim();
 
-// ── Valhalla Routing (坂道回避本実装) ────────────────────────
-async function fetchRoute(start, end) {
-  const hillLevel = parseInt(document.getElementById('hill-level').value); // 0-3
-  // use_hills: 0.0=最大回避, 1.0=無視
-  const useHills = [1.0, 0.6, 0.3, 0.0][hillLevel];
-
-  const body = {
-    locations: [
-      { lon: start.lng, lat: start.lat, type: 'break' },
-      { lon: end.lng,   lat: end.lat,   type: 'break' }
-    ],
-    costing: 'bicycle',
-    costing_options: {
-      bicycle: {
-        use_hills: useHills,
-        bicycle_type: 'Hybrid',
-        cycling_speed: userSpeed,
-        use_roads: 0.5,
-        use_ferry: 0.2
-      }
-    },
-    directions_options: { units: 'kilometers', language: 'ja-JP' },
-    shape_match: 'walk_or_snap'
+// ── Routing (Valhalla → OSRM fallback) ───────────────────────
+async function fetchRoute(s,e){
+  const hl=parseInt(document.getElementById('hill').value);
+  const useHills=[1.0,0.6,0.3,0.0][hl];
+  const body={
+    locations:[{lon:s.lng,lat:s.lat,type:'break'},{lon:e.lng,lat:e.lat,type:'break'}],
+    costing:'bicycle',
+    costing_options:{bicycle:{use_hills:useHills,bicycle_type:'Hybrid',cycling_speed:spd,use_roads:0.5}},
+    directions_options:{units:'kilometers',language:'ja-JP'}
   };
-
-  // Try public Valhalla first, fallback to OSRM
-  try {
-    const r = await fetch(`${STADIA_BASE}/route`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    if (!r.ok) throw new Error('Valhalla error');
-    const d = await r.json();
-    return parseValhalla(d);
-  } catch {
-    // Fallback to OSRM
-    setStatus('loading', '<span class="spinner"></span>代替ルートエンジンで再試行中…');
-    const url = `https://router.project-osrm.org/route/v1/bike/${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson&steps=true`;
-    const r2 = await fetch(url);
-    if (!r2.ok) throw new Error('ルーティングAPIエラー');
-    const d2 = await r2.json();
-    if (d2.code !== 'Ok') throw new Error('ルートが見つかりませんでした');
+  try{
+    const r=await fetch('https://valhalla1.openstreetmap.de/route',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error();
+    return parseValhalla(await r.json());
+  }catch{
+    setSt('loading','<span class="spinner"></span>代替エンジンで再試行中…');
+    const r2=await fetch(`https://router.project-osrm.org/route/v1/bike/${s.lng},${s.lat};${e.lng},${e.lat}?overview=full&geometries=geojson&steps=true`);
+    if(!r2.ok)throw new Error('ルーティングエラー');
+    const d2=await r2.json();
+    if(d2.code!=='Ok')throw new Error('ルートが見つかりません');
     return parseOSRM(d2.routes[0]);
   }
 }
 
-function parseValhalla(d) {
-  const leg = d.trip.legs[0];
-  // Decode polyline6
-  const coords = decodePolyline(leg.shape, 6);
-  const steps = leg.maneuvers.map(m => ({
-    lat: coords[m.begin_shape_index][0],
-    lng: coords[m.begin_shape_index][1],
-    type: m.type === 4 ? 'arrive' : m.type === 1 ? 'depart' : 'turn',
-    modifier: valhallaModifier(m.type),
-    name: m.street_names ? m.street_names[0] || '' : '',
-    distance: m.length * 1000,
-    instruction: m.instruction || ''
-  }));
-  return {
-    coords: coords.map(c => [c[1], c[0]]), // [lng, lat]
-    latlngs: coords.map(c => [c[0], c[1]]),
-    distance: d.trip.summary.length * 1000,
-    duration: d.trip.summary.time,
-    steps
-  };
+function decPoly(str,pr=6){
+  let i=0,la=0,ln=0;const r=[];
+  while(i<str.length){let b,sh=0,re=0;do{b=str.charCodeAt(i++)-63;re|=(b&31)<<sh;sh+=5;}while(b>=32);la+=(re&1)?~(re>>1):(re>>1);sh=re=0;do{b=str.charCodeAt(i++)-63;re|=(b&31)<<sh;sh+=5;}while(b>=32);ln+=(re&1)?~(re>>1):(re>>1);r.push([la/10**pr,ln/10**pr]);}return r;
 }
-
-function valhallaModifier(type) {
-  // Valhalla maneuver types → modifier
-  const m = {1:'straight',2:'straight',3:'slight right',4:'arrive',
-    5:'right',6:'sharp right',7:'uturn',8:'sharp left',9:'left',
-    10:'slight left',11:'straight',12:'straight',13:'straight',
-    14:'straight',15:'straight',16:'right',17:'left'};
-  return m[type] || 'straight';
+function valMod(t){return{1:'straight',2:'straight',3:'slight right',5:'right',6:'sharp right',7:'uturn',8:'sharp left',9:'left',10:'slight left'}[t]||'straight';}
+function parseValhalla(d){
+  const leg=d.trip.legs[0],coords=decPoly(leg.shape,6);
+  const steps=leg.maneuvers.map(m=>({lat:coords[m.begin_shape_index][0],lng:coords[m.begin_shape_index][1],type:m.type===4?'arrive':m.type===1?'depart':'turn',modifier:valMod(m.type),name:(m.street_names||[])[0]||'',distance:m.length*1000,instruction:m.instruction||''}));
+  return{coords:coords.map(c=>[c[1],c[0]]),latlngs:coords.map(c=>[c[0],c[1]]),distance:d.trip.summary.length*1000,duration:d.trip.summary.time,steps};
 }
-
-function parseOSRM(route) {
-  const coords = route.geometry.coordinates; // [lng,lat]
-  const steps = [];
-  for (const leg of route.legs)
-    for (const s of leg.steps)
-      steps.push({ lat:s.maneuver.location[1], lng:s.maneuver.location[0],
-        type: s.maneuver.type==='arrive'?'arrive':s.maneuver.type==='depart'?'depart':'turn',
-        modifier: s.maneuver.modifier||'straight', name:s.name||'', distance:s.distance, instruction:'' });
-  return {
-    coords, latlngs: coords.map(c=>[c[1],c[0]]),
-    distance: route.distance, duration: route.duration, steps
-  };
-}
-
-// Polyline decoder (precision 6 for Valhalla)
-function decodePolyline(str, precision=6) {
-  let idx=0, lat=0, lng=0; const res=[];
-  while (idx < str.length) {
-    let b, shift=0, result=0;
-    do { b=str.charCodeAt(idx++)-63; result|=(b&0x1f)<<shift; shift+=5; } while(b>=0x20);
-    lat += (result&1)?~(result>>1):(result>>1);
-    shift=result=0;
-    do { b=str.charCodeAt(idx++)-63; result|=(b&0x1f)<<shift; shift+=5; } while(b>=0x20);
-    lng += (result&1)?~(result>>1):(result>>1);
-    res.push([lat/Math.pow(10,precision), lng/Math.pow(10,precision)]);
-  }
-  return res;
+function parseOSRM(r){
+  const coords=r.geometry.coordinates;
+  const steps=[];
+  for(const lg of r.legs)for(const s of lg.steps)steps.push({lat:s.maneuver.location[1],lng:s.maneuver.location[0],type:s.maneuver.type==='arrive'?'arrive':s.maneuver.type==='depart'?'depart':'turn',modifier:s.maneuver.modifier||'straight',name:s.name||'',distance:s.distance,instruction:''});
+  return{coords,latlngs:coords.map(c=>[c[1],c[0]]),distance:r.distance,duration:r.duration,steps};
 }
 
 // ── Elevation ─────────────────────────────────────────────────
-async function fetchElevation(coords) {
-  const MAX=80, step=Math.max(1,Math.floor(coords.length/MAX));
-  const s = coords.filter((_,i)=>i%step===0);
-  if (s[s.length-1]!==coords[coords.length-1]) s.push(coords[coords.length-1]);
-  const r = await fetch('https://api.open-elevation.com/api/v1/lookup', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ locations: s.map(c=>({latitude:c[1],longitude:c[0]})) })
-  });
-  if (!r.ok) throw new Error('標高APIエラー');
-  const d = await r.json();
-  return d.results.map((e,i)=>({ lat:s[i][1], lng:s[i][0], elevation:e.elevation }));
+async function fetchElev(coords){
+  const MAX=80,step=Math.max(1,Math.floor(coords.length/MAX));
+  const s=coords.filter((_,i)=>i%step===0);
+  if(s[s.length-1]!==coords[coords.length-1])s.push(coords[coords.length-1]);
+  const r=await fetch('https://api.open-elevation.com/api/v1/lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({locations:s.map(c=>({latitude:c[1],longitude:c[0]}))})});
+  if(!r.ok)throw new Error('標高APIエラー');
+  const d=await r.json();
+  return d.results.map((e,i)=>({lat:s[i][1],lng:s[i][0],elevation:e.elevation}));
 }
 
 // ── Pin mode ──────────────────────────────────────────────────
-let pinMode = null;
-const setPinMode = m => {
-  pinMode = m;
-  document.getElementById('pin-start').classList.toggle('active', m==='start');
-  document.getElementById('pin-end').classList.toggle('active', m==='end');
-  map.getContainer().style.cursor = m ? 'crosshair' : '';
-};
-document.getElementById('pin-start').onclick = () => setPinMode(pinMode==='start'?null:'start');
-document.getElementById('pin-end').onclick   = () => setPinMode(pinMode==='end'?null:'end');
-map.on('click', async e => {
-  if (!pinMode) return;
-  const {lat,lng} = e.latlng;
-  setStatus('loading','<span class="spinner"></span>住所を取得中…');
-  const name = short(await revGeocode(lat,lng));
-  if (pinMode==='start') { setStart({lat,lng,name}); document.getElementById('start-input').value=name; }
-  else                   { setEnd({lat,lng,name});   document.getElementById('end-input').value=name; }
-  clearStatus(); setPinMode(null);
+let pMode=null;
+const setPM=m=>{pMode=m;document.getElementById('pin-s').classList.toggle('active',m==='s');document.getElementById('pin-e').classList.toggle('active',m==='e');map.getContainer().style.cursor=m?'crosshair':'';};
+document.getElementById('pin-s').onclick=()=>setPM(pMode==='s'?null:'s');
+document.getElementById('pin-e').onclick=()=>setPM(pMode==='e'?null:'e');
+map.on('click',async e=>{
+  if(!pMode)return;
+  const{lat,lng}=e.latlng;
+  setSt('loading','<span class="spinner"></span>住所を取得中…');
+  const name=sh(await rgc(lat,lng));
+  if(pMode==='s'){setS({lat,lng,name});document.getElementById('si').value=name;}
+  else{setE({lat,lng,name});document.getElementById('ei').value=name;}
+  clrSt();setPM(null);
 });
 
 // ── Set start/end ─────────────────────────────────────────────
-function setStart(c) {
-  startCoord=c;
-  if (startMarker) map.removeLayer(startMarker);
-  startMarker = L.marker([c.lat,c.lng],{icon:ICON_START}).addTo(map)
-    .bindPopup(`<b>🟢 出発地</b><br><span style="font-size:11px">${c.name}</span>`);
-  checkReady();
-}
-function setEnd(c) {
-  endCoord=c;
-  if (endMarker) map.removeLayer(endMarker);
-  endMarker = L.marker([c.lat,c.lng],{icon:ICON_END}).addTo(map)
-    .bindPopup(`<b>🔴 目的地</b><br><span style="font-size:11px">${c.name}</span>`);
-  checkReady();
-}
-function checkReady() {
-  document.getElementById('route-btn').disabled = !(startCoord && endCoord);
-  if (startCoord && endCoord)
-    map.fitBounds([[startCoord.lat,startCoord.lng],[endCoord.lat,endCoord.lng]],{padding:[60,60]});
-}
+function setS(c){sC=c;if(sM)map.removeLayer(sM);sM=L.marker([c.lat,c.lng],{icon:IS}).addTo(map).bindPopup(`<b>🟢 出発地</b><br><span style="font-size:11px">${c.name}</span>`);chkReady();}
+function setE(c){eC=c;if(eM)map.removeLayer(eM);eM=L.marker([c.lat,c.lng],{icon:IE}).addTo(map).bindPopup(`<b>🔴 目的地</b><br><span style="font-size:11px">${c.name}</span>`);chkReady();}
+function chkReady(){document.getElementById('route-btn').disabled=!(sC&&eC);if(sC&&eC)map.fitBounds([[sC.lat,sC.lng],[eC.lat,eC.lng]],{padding:[50,50]});}
 
 // ── Input geocode ─────────────────────────────────────────────
-async function geocodeInput(id, setter) {
-  const v = document.getElementById(id).value.trim(); if (!v) return;
-  setStatus('loading','<span class="spinner"></span>住所を検索中…');
-  try { setter(await geocode(v)); clearStatus(); } catch(e) { setStatus('error',e.message); }
+async function gcInp(id,setter){
+  const v=document.getElementById(id).value.trim();if(!v)return;
+  setSt('loading','<span class="spinner"></span>住所を検索中…');
+  try{setter(await gc(v));clrSt();}catch(e){setSt('error',e.message);}
 }
-['start-input','end-input'].forEach((id,i) => {
-  const s = i===0?setStart:setEnd;
-  document.getElementById(id).addEventListener('keydown',e=>{ if(e.key==='Enter'){e.target.blur();geocodeInput(id,s);} });
-  document.getElementById(id).addEventListener('blur', ()=>geocodeInput(id,s));
-});
+document.getElementById('si').addEventListener('keydown',e=>{if(e.key==='Enter'){e.target.blur();gcInp('si',setS);}});
+document.getElementById('si').addEventListener('blur',()=>gcInp('si',setS));
+document.getElementById('ei').addEventListener('keydown',e=>{if(e.key==='Enter'){e.target.blur();gcInp('ei',setE);}});
+document.getElementById('ei').addEventListener('blur',()=>gcInp('ei',setE));
 
 // ── Sliders ───────────────────────────────────────────────────
-const hillLabels = ['なし','弱','中','最大'];
-document.getElementById('hill-level').addEventListener('input', function() {
-  document.getElementById('hill-level-val').textContent = hillLabels[this.value];
-});
-document.getElementById('speed-level').addEventListener('input', function() {
-  userSpeed = parseInt(this.value);
-  document.getElementById('speed-val').textContent = userSpeed + 'km';
-  updateTimeDisplay();
-});
+const hL=['なし','弱','中','最大'];
+document.getElementById('hill').addEventListener('input',function(){document.getElementById('hv').textContent=hL[this.value];});
+document.getElementById('speed').addEventListener('input',function(){spd=+this.value;document.getElementById('spv').textContent=spd+'km';});
 
-// ── GPS continuous tracking ───────────────────────────────────
-function startTracking() {
-  if (watchId !== null) return;
-  if (!('geolocation' in navigator)) { setStatus('error','❌ GPSに対応していません'); return; }
-  watchId = navigator.geolocation.watchPosition(onPosUpdate, onPosError,
-    { enableHighAccuracy:true, timeout:20000, maximumAge:3000 });
+// ── GPS ───────────────────────────────────────────────────────
+function startTrack(){
+  if(watchId!==null)return;
+  if(!('geolocation'in navigator)){setSt('error','❌ GPSに対応していません');return;}
+  watchId=navigator.geolocation.watchPosition(onPos,onPosErr,{enableHighAccuracy:true,timeout:20000,maximumAge:3000});
 }
-function stopTracking() {
-  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId=null; }
-}
+function stopTrack(){if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;}}
 
-function onPosUpdate(pos) {
-  const { latitude:lat, longitude:lng, accuracy, heading } = pos.coords;
-  currentPos = { lat, lng };
-
-  // Calculate heading from movement if GPS heading unavailable
-  let h = lastHeading;
-  if (heading !== null && !isNaN(heading)) {
-    h = heading;
-  } else if (prevPos) {
-    const dlat = lat - prevPos.lat, dlng = lng - prevPos.lng;
-    if (Math.abs(dlat) > 0.00001 || Math.abs(dlng) > 0.00001)
-      h = Math.atan2(dlng, dlat) * 180 / Math.PI;
-  }
-  lastHeading = h;
-  prevPos = { lat, lng };
-
+function onPos(pos){
+  const{latitude:la,longitude:ln,accuracy,heading}=pos.coords;
+  curPos={lat:la,lng:ln};
+  let h=lastHdg;
+  if(heading!==null&&!isNaN(heading))h=heading;
+  else if(prevPos){const dl=la-prevPos.lat,dg=ln-prevPos.lng;if(Math.abs(dl)>1e-5||Math.abs(dg)>1e-5)h=Math.atan2(dg,dl)*180/Math.PI;}
+  lastHdg=h;prevPos={lat:la,lng:ln};
   updateBikeMarker(h);
-
-  // Accuracy circle
-  if (accCircle) map.removeLayer(accCircle);
-  accCircle = L.circle([lat,lng], {
-    radius: accuracy, color:'#58a6ff', fillColor:'#58a6ff',
-    fillOpacity:0.06, weight:1, dashArray:'4'
-  }).addTo(map);
-
-  if (followMap && isNavigating) map.setView([lat,lng], map.getZoom()<15?15:map.getZoom());
-  if (isNavigating) { updateHUD(); checkOffRoute(lat,lng); updateTimeDisplay(); }
-  else if (!startCoord) { setStart({lat,lng,name:'現在地'}); document.getElementById('start-input').value='現在地'; }
+  if(accCircle)map.removeLayer(accCircle);
+  accCircle=L.circle([la,ln],{radius:accuracy,color:'#58a6ff',fillColor:'#58a6ff',fillOpacity:0.06,weight:1,dashArray:'4'}).addTo(map);
+  if(followMap&&isNav)map.setView([la,ln],map.getZoom()<15?15:map.getZoom());
+  if(isNav){updateHUD();chkOffRoute(la,ln);}
+  else if(!sC){setS({lat:la,lng:ln,name:'現在地'});document.getElementById('si').value='現在地';}
 }
-
-function updateBikeMarker(heading) {
-  if (posMarker) map.removeLayer(posMarker);
-  if (!currentPos) return;
-  posMarker = L.marker([currentPos.lat, currentPos.lng], {
-    icon: bikeIconSVG(heading, isDark), zIndexOffset:1000
-  }).addTo(map);
+function updateBikeMarker(h){
+  if(posMarker)map.removeLayer(posMarker);
+  if(!curPos)return;
+  posMarker=L.marker([curPos.lat,curPos.lng],{icon:bikeIcon(h,isDark),zIndexOffset:1000}).addTo(map);
 }
+function onPosErr(e){setSt('error','❌ '+(e.code===1?'位置情報の許可が必要です（設定→Safari→位置情報）':e.code===2?'GPS信号が取得できません':'GPSタイムアウト'));}
 
-function onPosError(err) {
-  const m = err.code===1?'位置情報の許可が必要です（設定→Safari→位置情報）':
-            err.code===2?'GPS信号が取得できません':'GPSタイムアウト';
-  setStatus('error','❌ '+m);
-}
-
-// GPS buttons
-document.getElementById('gps-btn').onclick = () => {
-  setStatus('loading','<span class="spinner"></span>GPS取得中…');
-  startTracking();
-  const t = setInterval(()=>{ if(currentPos){clearStatus();clearInterval(t);} },500);
-  setTimeout(()=>clearInterval(t), 15000);
+document.getElementById('gps-start-btn').onclick=()=>{
+  setSt('loading','<span class="spinner"></span>GPS取得中…');
+  startTrack();
+  const t=setInterval(()=>{if(curPos){clrSt();clearInterval(t);}},500);
+  setTimeout(()=>clearInterval(t),15000);
 };
-document.getElementById('gps-fab').onclick = () => {
-  startTracking();
-  if (currentPos) map.setView([currentPos.lat,currentPos.lng],16);
-};
+document.getElementById('gps-fab').onclick=()=>{startTrack();if(curPos)map.setView([curPos.lat,curPos.lng],16);};
 
-// Follow toggle
-const updateFollowFab = () => {
-  const f = document.getElementById('follow-fab');
-  f.classList.toggle('active', followMap);
-  f.textContent = followMap ? '🔒' : '🔓';
-  document.getElementById('follow-toggle').checked = followMap;
-};
-document.getElementById('follow-fab').onclick = () => { followMap=!followMap; updateFollowFab(); };
-document.getElementById('follow-toggle').addEventListener('change', function() { followMap=this.checked; updateFollowFab(); });
-map.on('dragstart', () => { if(isNavigating){followMap=false;updateFollowFab();} });
+const updFollowFab=()=>{const f=document.getElementById('follow-fab');f.classList.toggle('on',followMap);f.textContent=followMap?'🔒':'🔓';document.getElementById('follow-tog').checked=followMap;};
+document.getElementById('follow-fab').onclick=()=>{followMap=!followMap;updFollowFab();};
+document.getElementById('follow-tog').addEventListener('change',function(){followMap=this.checked;updFollowFab();});
+map.on('dragstart',()=>{if(isNav){followMap=false;updFollowFab();}});
 
-// ── Main route search ─────────────────────────────────────────
-document.getElementById('route-btn').addEventListener('click', async () => {
-  if (!startCoord || !endCoord) return;
-  document.activeElement && document.activeElement.blur();
-  await doSearch(startCoord, endCoord, true);
+// ── Route search ──────────────────────────────────────────────
+document.getElementById('route-btn').addEventListener('click',async()=>{
+  if(!sC||!eC)return;
+  document.activeElement&&document.activeElement.blur();
+  await doSearch(sC,eC,true);
 });
 
-async function doSearch(start, end, fitBounds=false) {
-  setStatus('loading','<span class="spinner"></span>坂道回避ルートを計算中…');
+async function doSearch(s,e,fit=false){
+  setSt('loading','<span class="spinner"></span>坂道回避ルートを計算中…');
   document.getElementById('route-info').classList.remove('visible');
   document.getElementById('elev-section').classList.remove('visible');
-  clearRouteLayers();
-
-  try {
-    const route = await fetchRoute(start, end);
-    routeCoords = route.latlngs;
-    routeSteps  = route.steps;
-
-    drawFlat(route.latlngs);
-    if (fitBounds) map.fitBounds(L.latLngBounds(route.latlngs),{padding:[60,60]});
-
-    const distKm = (route.distance/1000).toFixed(2);
-    const mins   = calcTime(route.distance);
-    document.getElementById('info-dist').textContent = distKm;
-    document.getElementById('info-time').textContent = mins;
+  clrRL();
+  try{
+    const rt=await fetchRoute(s,e);
+    rCoords=rt.latlngs;rSteps=rt.steps;
+    drawFlat(rt.latlngs);
+    if(fit)map.fitBounds(L.latLngBounds(rt.latlngs),{padding:[50,50]});
+    const dk=(rt.distance/1000).toFixed(2),mn=calcT(rt.distance);
+    document.getElementById('i-dist').textContent=dk;
+    document.getElementById('i-time').textContent=mn;
     document.getElementById('route-info').classList.add('visible');
-
-    startTracking();
-    beginNavigation();
-
-    if (document.getElementById('show-elev').checked) {
-      setStatus('loading','<span class="spinner"></span>標高データを取得中…');
-      try {
-        const ed = await fetchElevation(route.coords);
-        let up=0, dn=0;
-        for (let i=1;i<ed.length;i++) { const d=ed[i].elevation-ed[i-1].elevation; d>0?up+=d:dn+=Math.abs(d); }
-        document.getElementById('info-up').textContent  = Math.round(up);
-        document.getElementById('info-down').textContent= Math.round(dn);
+    startTrack();beginNav();
+    if(document.getElementById('elev-tog').checked){
+      setSt('loading','<span class="spinner"></span>標高データを取得中…');
+      try{
+        const ed=await fetchElev(rt.coords);
+        let up=0,dn=0;for(let i=1;i<ed.length;i++){const d=ed[i].elevation-ed[i-1].elevation;d>0?up+=d:dn+=Math.abs(d);}
+        document.getElementById('i-up').textContent=Math.round(up);
+        document.getElementById('i-dn').textContent=Math.round(dn);
         document.getElementById('elev-section').classList.add('visible');
-        setTimeout(()=>{ drawElevChart(ed); attachElevTouch(); },50);
-        paintSteepness(route.latlngs, ed);
-        setStatus('success',`✅ ${distKm}km / ${mins}分 / 登り${Math.round(up)}m`);
-      } catch(e) {
-        document.getElementById('info-up').textContent='—';
-        document.getElementById('info-down').textContent='—';
-        setStatus('success',`✅ ${distKm}km / ${mins}分`);
-      }
-    } else {
-      document.getElementById('info-up').textContent='—';
-      document.getElementById('info-down').textContent='—';
-      setStatus('success',`✅ ${distKm}km / ${mins}分`);
-    }
-  } catch(e) { setStatus('error','❌ '+e.message); }
+        setTimeout(()=>{drawElev(ed);attachElev();},50);
+        paintSteep(rt.latlngs,ed);
+        setSt('success',`✅ ${dk}km / ${mn}分 / 登り${Math.round(up)}m`);
+      }catch{document.getElementById('i-up').textContent='—';document.getElementById('i-dn').textContent='—';setSt('success',`✅ ${dk}km / ${mn}分`);}
+    }else{document.getElementById('i-up').textContent='—';document.getElementById('i-dn').textContent='—';setSt('success',`✅ ${dk}km / ${mn}分`);}
+  }catch(e){setSt('error','❌ '+e.message);}
 }
 
-function calcTime(distM) {
-  return Math.max(1, Math.round(distM / 1000 / userSpeed * 60));
-}
-function updateTimeDisplay() {
-  if (!routeCoords.length) return;
-  const rem = remainingDist();
-  document.getElementById('info-dist').textContent = (rem/1000).toFixed(2);
-  document.getElementById('info-time').textContent = calcTime(rem);
-}
+const calcT=d=>Math.max(1,Math.round(d/1000/spd*60));
 
 // ── Navigation ────────────────────────────────────────────────
-const ARROW = (type, mod) => {
-  if (type==='arrive') return '🏁';
-  if (type==='depart') return '🚲';
-  return {left:'←','slight left':'↖','sharp left':'⬅',right:'→','slight right':'↗','sharp right':'➡',uturn:'↩'}[mod]||'↑';
-};
-const LABEL = (type, mod, name, inst) => {
-  if (inst) return inst; // Use Valhalla instruction if available
-  if (type==='arrive') return '目的地に到着';
-  if (type==='depart') return '出発';
-  const b = name?`「${name}」へ`:'';
-  return ({left:`${b}左折`,'slight left':`${b}左方向へ`,'sharp left':`${b}鋭く左折`,
-    right:`${b}右折`,'slight right':`${b}右方向へ`,'sharp right':`${b}鋭く右折`,uturn:'Uターン'})[mod]||`${b}直進`;
-};
+const ARR=(t,m)=>{if(t==='arrive')return'🏁';if(t==='depart')return'🚲';return{left:'←','slight left':'↖','sharp left':'⬅',right:'→','slight right':'↗','sharp right':'➡',uturn:'↩'}[m]||'↑';};
+const LBL=(t,m,n,ins)=>{if(ins)return ins;if(t==='arrive')return'目的地に到着';if(t==='depart')return'出発';const b=n?`「${n}」へ`:'';return({left:`${b}左折`,'slight left':`${b}左方向へ`,right:`${b}右折`,'slight right':`${b}右方向へ`,uturn:'Uターン'})[m]||`${b}直進`;};
 
-function beginNavigation() {
-  isNavigating=true;
-  document.getElementById('navi-hud').classList.add('visible');
-  document.getElementById('stop-navi-btn').classList.add('visible');
-  updateHUD();
-}
-function endNavigation() {
-  isNavigating=false; stopTracking(); rerouting=false;
-  if (rerouteTimer) { clearTimeout(rerouteTimer); rerouteTimer=null; }
-  document.getElementById('navi-hud').classList.remove('visible');
-  document.getElementById('stop-navi-btn').classList.remove('visible');
-  document.getElementById('offroute-banner').classList.remove('visible');
-  clearStatus();
-}
-document.getElementById('stop-navi-btn').onclick = endNavigation;
+function beginNav(){isNav=true;document.getElementById('navi-hud').classList.add('visible');document.getElementById('stop-btn').classList.add('visible');updateHUD();}
+function endNav(){isNav=false;stopTrack();rerouting=false;if(rerouteTimer){clearTimeout(rerouteTimer);rerouteTimer=null;}document.getElementById('navi-hud').classList.remove('visible');document.getElementById('stop-btn').classList.remove('visible');document.getElementById('offroute-banner').classList.remove('visible');clrSt();}
+document.getElementById('stop-btn').onclick=endNav;
 
-function updateHUD() {
-  if (!currentPos || !routeSteps.length) return;
-  let best=0, bd=Infinity;
-  routeSteps.forEach((s,i) => { const d=hav(currentPos.lat,currentPos.lng,s.lat,s.lng); if(d<bd){bd=d;best=i;} });
-  let next=best;
-  for (let i=best; i<routeSteps.length; i++) {
-    if (hav(currentPos.lat,currentPos.lng,routeSteps[i].lat,routeSteps[i].lng)>20) { next=i; break; }
-  }
-  const s = routeSteps[next];
-  const dist = hav(currentPos.lat, currentPos.lng, s.lat, s.lng);
-  document.getElementById('hud-arrow').textContent = ARROW(s.type, s.modifier);
-  document.getElementById('hud-dist').textContent  = dist<1000 ? Math.round(dist)+'m' : (dist/1000).toFixed(1)+'km';
-  document.getElementById('hud-label').textContent = LABEL(s.type, s.modifier, s.name, s.instruction);
-  const rem = remainingDist();
-  document.getElementById('hud-remain').textContent = rem<1000 ? Math.round(rem)+'m' : (rem/1000).toFixed(1)+'km';
+function updateHUD(){
+  if(!curPos||!rSteps.length)return;
+  let bi=0,bd=Infinity;rSteps.forEach((s,i)=>{const d=hav(curPos.lat,curPos.lng,s.lat,s.lng);if(d<bd){bd=d;bi=i;}});
+  let ni=bi;for(let i=bi;i<rSteps.length;i++){if(hav(curPos.lat,curPos.lng,rSteps[i].lat,rSteps[i].lng)>20){ni=i;break;}}
+  const s=rSteps[ni],dist=hav(curPos.lat,curPos.lng,s.lat,s.lng);
+  document.getElementById('hud-arrow').textContent=ARR(s.type,s.modifier);
+  document.getElementById('hud-dist').textContent=dist<1000?Math.round(dist)+'m':(dist/1000).toFixed(1)+'km';
+  document.getElementById('hud-label').textContent=LBL(s.type,s.modifier,s.name,s.instruction);
+  const rem=remDist();
+  document.getElementById('hud-rem').textContent=rem<1000?Math.round(rem)+'m':(rem/1000).toFixed(1)+'km';
+  document.getElementById('i-dist').textContent=(rem/1000).toFixed(2);
+  document.getElementById('i-time').textContent=calcT(rem);
+}
+function remDist(){
+  if(!curPos||!rCoords.length)return 0;
+  let ni=0,nd=Infinity;rCoords.forEach((c,i)=>{const d=hav(curPos.lat,curPos.lng,c[0],c[1]);if(d<nd){nd=d;ni=i;}});
+  let d=0;for(let i=ni;i<rCoords.length-1;i++)d+=hav(rCoords[i][0],rCoords[i][1],rCoords[i+1][0],rCoords[i+1][1]);return d;
 }
 
-function remainingDist() {
-  if (!currentPos || !routeCoords.length) return 0;
-  let ni=0, nd=Infinity;
-  routeCoords.forEach((c,i)=>{ const d=hav(currentPos.lat,currentPos.lng,c[0],c[1]); if(d<nd){nd=d;ni=i;} });
-  let dist=0;
-  for (let i=ni; i<routeCoords.length-1; i++)
-    dist+=hav(routeCoords[i][0],routeCoords[i][1],routeCoords[i+1][0],routeCoords[i+1][1]);
-  return dist;
-}
-
-// ── Off-route & reroute ───────────────────────────────────────
-const OFF_THRESH = 60;
-function checkOffRoute(lat, lng) {
-  if (rerouting) return;
-  let md=Infinity;
-  routeCoords.forEach(c=>{ const d=hav(lat,lng,c[0],c[1]); if(d<md)md=d; });
-  const banner = document.getElementById('offroute-banner');
-  if (md > OFF_THRESH) {
-    banner.classList.add('visible');
-    if (!rerouteTimer) {
-      rerouteTimer = setTimeout(async () => {
-        if (!isNavigating) return;
-        rerouting=true;
-        banner.textContent='🔄 ルートを再計算中…';
-        try {
-          await doSearch({lat,lng,name:'現在地'}, endCoord, false);
-          banner.classList.remove('visible');
-        } catch {
-          banner.textContent='❌ 再検索失敗';
-          setTimeout(()=>banner.classList.remove('visible'),3000);
-        }
-        rerouting=false; rerouteTimer=null;
-      }, 5000);
-    }
-  } else {
-    banner.classList.remove('visible');
-    if (rerouteTimer) { clearTimeout(rerouteTimer); rerouteTimer=null; }
-  }
+// ── Off-route ─────────────────────────────────────────────────
+function chkOffRoute(la,ln){
+  if(rerouting)return;
+  let md=Infinity;rCoords.forEach(c=>{const d=hav(la,ln,c[0],c[1]);if(d<md)md=d;});
+  const b=document.getElementById('offroute-banner');
+  if(md>60){
+    b.classList.add('visible');
+    if(!rerouteTimer)rerouteTimer=setTimeout(async()=>{
+      if(!isNav)return;rerouting=true;b.textContent='🔄 ルートを再計算中…';
+      try{await doSearch({lat:la,lng:ln,name:'現在地'},eC,false);b.classList.remove('visible');}
+      catch{b.textContent='❌ 再検索失敗';setTimeout(()=>b.classList.remove('visible'),3000);}
+      rerouting=false;rerouteTimer=null;
+    },5000);
+  }else{b.classList.remove('visible');if(rerouteTimer){clearTimeout(rerouteTimer);rerouteTimer=null;}}
 }
 
 // ── Haversine ─────────────────────────────────────────────────
-function hav(a,b,c,d) {
-  const R=6371000,r=Math.PI/180,dL=(c-a)*r,dG=(d-b)*r;
-  const x=Math.sin(dL/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dG/2)**2;
-  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
-}
+function hav(a,b,c,d){const R=6371000,r=Math.PI/180,dL=(c-a)*r,dG=(d-b)*r,x=Math.sin(dL/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dG/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
 
 // ── Route drawing ─────────────────────────────────────────────
-function clearRouteLayers(){routeLayers.forEach(l=>map.removeLayer(l));routeLayers=[];}
-function drawFlat(ll){
-  clearRouteLayers();
-  routeLayers.push(L.polyline(ll,{color:'#58a6ff',weight:5,opacity:0.85,lineJoin:'round'}).addTo(map));
-}
-function paintSteepness(ll,ed){
-  clearRouteLayers();
-  const n=ll.length,m=ed.length;
+function clrRL(){routeLayers.forEach(l=>map.removeLayer(l));routeLayers=[];}
+function drawFlat(ll){clrRL();routeLayers.push(L.polyline(ll,{color:'#58a6ff',weight:5,opacity:0.85,lineJoin:'round'}).addTo(map));}
+function paintSteep(ll,ed){
+  clrRL();const n=ll.length,m=ed.length;
   for(let i=0;i<n-1;i++){
-    const ei=Math.round(i/(n-1)*(m-1)),ei2=Math.min(ei+1,m-1);
-    let slope=0;
-    if(ei2>ei){
-      const dh=Math.abs(ed[ei2].elevation-ed[ei].elevation);
-      const dlat=(ll[i+1][0]-ll[i][0])*111000,dlng=(ll[i+1][1]-ll[i][1])*111000*Math.cos(ll[i][0]*Math.PI/180);
-      slope=dh/(Math.sqrt(dlat*dlat+dlng*dlng)||1)*100;
-    }
-    const c=slope>8?'#f85149':slope>4?'#f0883e':slope>2?'#e3b341':'#39d353';
+    const ei=Math.round(i/(n-1)*(m-1)),ei2=Math.min(ei+1,m-1);let sl=0;
+    if(ei2>ei){const dh=Math.abs(ed[ei2].elevation-ed[ei].elevation),dl=(ll[i+1][0]-ll[i][0])*111000,dg=(ll[i+1][1]-ll[i][1])*111000*Math.cos(ll[i][0]*Math.PI/180);sl=dh/(Math.sqrt(dl*dl+dg*dg)||1)*100;}
+    const c=sl>8?'#f85149':sl>4?'#f0883e':sl>2?'#e3b341':'#39d353';
     routeLayers.push(L.polyline([ll[i],ll[i+1]],{color:c,weight:5,opacity:0.9,lineJoin:'round'}).addTo(map));
   }
 }
 
 // ── Elevation chart ───────────────────────────────────────────
-function drawElevChart(ed) {
+function drawElev(ed){
   const cv=document.getElementById('elev-canvas'),ctx=cv.getContext('2d');
-  const dpr=window.devicePixelRatio||1,W=cv.parentElement.clientWidth-22,H=90;
+  const dpr=devicePixelRatio||1,W=cv.parentElement.clientWidth-20,H=80;
   cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';ctx.scale(dpr,dpr);
-  const elev=ed.map(d=>d.elevation),minE=Math.min(...elev),maxE=Math.max(...elev),range=Math.max(maxE-minE,5);
-  const p={t:10,b:18,l:34,r:6},cW=W-p.l-p.r,cH=H-p.t-p.b;
+  const el=ed.map(d=>d.elevation),mn=Math.min(...el),mx=Math.max(...el),rng=Math.max(mx-mn,5);
+  const p={t:8,b:16,l:32,r:5},cW=W-p.l-p.r,cH=H-p.t-p.b;
   ctx.clearRect(0,0,W,H);
-  const textColor = isDark ? '#8b949e' : '#656d76';
-  const gridColor = isDark ? 'rgba(48,54,61,0.8)' : 'rgba(208,215,222,0.8)';
-  ctx.strokeStyle=gridColor;ctx.lineWidth=1;
-  for(let i=0;i<=4;i++){
-    const y=p.t+(cH/4)*i;ctx.beginPath();ctx.moveTo(p.l,y);ctx.lineTo(W-p.r,y);ctx.stroke();
-    ctx.fillStyle=textColor;ctx.font=`9px 'Space Mono',monospace`;ctx.textAlign='right';
-    ctx.fillText(Math.round(maxE-(range/4)*i)+'m',p.l-3,y+3);
-  }
-  const g=ctx.createLinearGradient(0,p.t,0,p.t+cH);
-  g.addColorStop(0,'rgba(57,211,83,0.45)');g.addColorStop(1,'rgba(57,211,83,0.02)');
+  const tc=isDark?'#8b949e':'#656d76',gc=isDark?'rgba(48,54,61,0.8)':'rgba(208,215,222,0.8)';
+  ctx.strokeStyle=gc;ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=p.t+(cH/4)*i;ctx.beginPath();ctx.moveTo(p.l,y);ctx.lineTo(W-p.r,y);ctx.stroke();ctx.fillStyle=tc;ctx.font=`9px 'Space Mono',monospace`;ctx.textAlign='right';ctx.fillText(Math.round(mx-(rng/4)*i)+'m',p.l-2,y+3);}
+  const g=ctx.createLinearGradient(0,p.t,0,p.t+cH);g.addColorStop(0,'rgba(57,211,83,0.45)');g.addColorStop(1,'rgba(57,211,83,0.02)');
   ctx.fillStyle=g;ctx.beginPath();
-  ed.forEach((d,i)=>{const x=p.l+(i/(ed.length-1))*cW,y=p.t+cH-((d.elevation-minE)/range)*cH;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+  ed.forEach((d,i)=>{const x=p.l+(i/(ed.length-1))*cW,y=p.t+cH-((d.elevation-mn)/rng)*cH;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
   ctx.lineTo(p.l+cW,p.t+cH);ctx.lineTo(p.l,p.t+cH);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#39d353';ctx.lineWidth=2;ctx.lineJoin='round';ctx.beginPath();
-  ed.forEach((d,i)=>{const x=p.l+(i/(ed.length-1))*cW,y=p.t+cH-((d.elevation-minE)/range)*cH;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+  ed.forEach((d,i)=>{const x=p.l+(i/(ed.length-1))*cW,y=p.t+cH-((d.elevation-mn)/rng)*cH;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
   ctx.stroke();
-  cv._ed=ed;cv._p=p;cv._cW=cW;cv._cH=cH;cv._minE=minE;cv._range=range;
+  cv._ed=ed;cv._p=p;cv._cW=cW;cv._cH=cH;cv._mn=mn;cv._rng=rng;
 }
-
-function attachElevTouch() {
+function attachElev(){
   const cv=document.getElementById('elev-canvas');
-  const scrub=cx=>{
+  const sc=cx=>{
     const r=cv.getBoundingClientRect(),x=cx-r.left;
     const{_ed:d,_p:p,_cW:cW}=cv;if(!d)return;
     const idx=Math.max(0,Math.min(d.length-1,Math.round((x-p.l)/cW*(d.length-1))));
-    const pt=d[idx];
-    if(elevMarker)map.removeLayer(elevMarker);
+    const pt=d[idx];if(elevMarker)map.removeLayer(elevMarker);
     const ic=L.divIcon({html:`<div style="width:12px;height:12px;border-radius:50%;background:#f0883e;border:2px solid #fff;box-shadow:0 0 6px rgba(240,136,62,0.8)"></div>`,iconSize:[12,12],iconAnchor:[6,6],className:''});
     elevMarker=L.marker([pt.lat,pt.lng],{icon:ic}).addTo(map).bindPopup(`標高: <b>${Math.round(pt.elevation)}m</b>`,{closeButton:false}).openPopup();
   };
-  cv.addEventListener('mousemove',e=>scrub(e.clientX));
+  cv.addEventListener('mousemove',e=>sc(e.clientX));
   cv.addEventListener('mouseleave',()=>{if(elevMarker){map.removeLayer(elevMarker);elevMarker=null;}});
-  cv.addEventListener('touchstart',e=>{e.preventDefault();scrub(e.touches[0].clientX);},{passive:false});
-  cv.addEventListener('touchmove', e=>{e.preventDefault();scrub(e.touches[0].clientX);},{passive:false});
-  cv.addEventListener('touchend', ()=>{if(elevMarker){map.removeLayer(elevMarker);elevMarker=null;}});
+  cv.addEventListener('touchstart',e=>{e.preventDefault();sc(e.touches[0].clientX);},{passive:false});
+  cv.addEventListener('touchmove',e=>{e.preventDefault();sc(e.touches[0].clientX);},{passive:false});
+  cv.addEventListener('touchend',()=>{if(elevMarker){map.removeLayer(elevMarker);elevMarker=null;}});
 }
 
 // ── Helpers ───────────────────────────────────────────────────
-const setStatus=(t,m)=>{const b=document.getElementById('status-box');b.innerHTML=m;b.className='visible'+(t==='error'?' error':t==='success'?' success':'');};
-const clearStatus=()=>{document.getElementById('status-box').className='';};
+const setSt=(t,m)=>{const b=document.getElementById('status-box');b.innerHTML=m;b.className='visible'+(t==='error'?' error':t==='success'?' success':'');};
+const clrSt=()=>{document.getElementById('status-box').className='';};
 </script>
 </body>
 </html>
